@@ -7,8 +7,8 @@ A secure, enterprise-grade tool for migrating CML environments from version 2.4 
 This tool handles authentication, lab extraction, configuration backup, and preparation
 for import into the new CML environment.
 
-Author: Network Automation Team
-License: [Your License]
+Author: Luca Cesari
+License: MIT License
 Version: 1.0.0
 """
 
@@ -354,7 +354,7 @@ class CMLMigrator:
 
     def download_lab(self, lab_id: str, title: str) -> bool:
         """
-        Download lab topology file.
+        Download lab yaml file.
         
         Args:
             lab_id: Laboratory identifier
@@ -383,9 +383,9 @@ class CMLMigrator:
             self.logger.error(f"Failed to download lab {lab_id}: {e}")
             return False
 
-    def migrate_lab(self, lab_id: str) -> bool:
+    def backup_lab(self, lab_id: str) -> bool:
         """
-        Migrate a single lab (complete process).
+        Backup a single lab (complete process).
         
         Args:
             lab_id: Laboratory identifier
@@ -399,7 +399,7 @@ class CMLMigrator:
             lab_title = lab_info.get('lab_title', f'Lab_{lab_id}')
             lab_state = lab_info.get('state', '').lower()
             
-            self.logger.info(f"Migrating lab: '{lab_title}' (ID: {lab_id})")
+            self.logger.info(f"Downloading lab: '{lab_title}' (ID: {lab_id})")
             
             # Start lab if not already started
             lab_was_stopped = lab_state != 'started'
@@ -423,7 +423,7 @@ class CMLMigrator:
             
             self.logger.info(f"Extracted configs for {successful_extractions}/{len(nodes)} nodes")
             
-            # Download lab topology
+            # Download lab yaml file
             if not self.download_lab(lab_id, lab_title):
                 return False
             
@@ -431,30 +431,30 @@ class CMLMigrator:
             if lab_was_stopped:
                 self.stop_lab(lab_id)
             
-            self.logger.info(f"Successfully migrated lab: '{lab_title}'")
+            self.logger.info(f"Successfully downloaded lab: '{lab_title}'")
             return True
             
         except CMLError as e:
             self.logger.error(f"Failed to migrate lab {lab_id}: {e}")
             return False
 
-    def migrate_all_labs(self) -> Tuple[int, int]:
+    def backup_all_labs(self) -> Tuple[int, int]:
         """
-        Migrate all labs in the environment.
-        
+        Backup all labs in the environment.
+
         Returns:
-            Tuple of (successful_migrations, total_labs)
+            Tuple of (successful_backups, total_labs)
         """
         try:
             labs = self.get_labs()
             successful = 0
             
-            self.logger.info(f"Starting migration of {len(labs)} labs...")
+            self.logger.info(f"Starting downloading of {len(labs)} labs...")
             
             for i, lab_id in enumerate(labs, 1):
                 self.logger.info(f"Processing lab {i}/{len(labs)}")
-                
-                if self.migrate_lab(lab_id):
+
+                if self.backup_lab(lab_id):
                     successful += 1
                 
                 # Small delay between labs
@@ -504,17 +504,17 @@ def main():
             sys.exit(1)
         
         # Run migration
-        successful, total = migrator.migrate_all_labs()
+        successful, total = migrator.backup_all_labs()
         
         if successful == total:
-            print(f"✅ All {total} labs migrated successfully!")
+            print(f"✅ All {total} labs downloaded successfully!")
             sys.exit(0)
         else:
-            print(f"⚠️  {successful}/{total} labs migrated successfully")
+            print(f"⚠️  {successful}/{total} labs downloaded successfully")
             sys.exit(1)
             
     except KeyboardInterrupt:
-        print("\n🛑 Migration interrupted by user")
+        print("\n🛑 Backup interrupted by user")
         sys.exit(1)
     except Exception as e:
         print(f"❌ Unexpected error: {e}")

@@ -472,6 +472,40 @@ class CMLMigrator:
             self.logger.error(f"Migration failed: {e}")
             return 0, 0
 
+    def import_all_labs(self) -> Tuple[int, int]:
+        """
+        Import all lab yaml files in the Labs folder into the CML environment.
+
+        Returns:
+            Tuple of (successful_imports, total_labs)
+        """
+        try:
+            labs = Path('Labs').glob('*.yaml')
+            successful = 0
+            
+            self.logger.info(f"Starting importing of {len(list(labs))} labs...")
+            
+            for i, lab_file in enumerate(labs, 1):
+                self.logger.info(f"Processing lab {i}/{len(list(labs))}")
+
+                if self.import_lab(lab_file):
+                    successful += 1
+                
+                # Small delay between labs
+                if i < len(list(labs)):
+                    time.sleep(2)
+
+            self.logger.info(f"Importing complete: {successful}/{len(list(labs))} labs successful")
+            return successful, len(list(labs))
+            
+        except CMLError as e:
+            self.logger.error(f"Importing failed due to a CML error: {e}")
+            return 0, 0
+        except IOError as e:
+            self.logger.error(f"Importing failed due to an I/O error: {e}")
+            return 0, 0
+
+
 
 def load_config_from_env() -> CMLConfig:
     """Load configuration from environment variables."""
@@ -486,6 +520,18 @@ def load_config_from_env() -> CMLConfig:
         output_dir=os.getenv('CML_OUTPUT_DIR', './Labs'),
         convergence_timeout=int(os.getenv('CML_CONVERGENCE_TIMEOUT', '300'))
     )
+
+
+def setup_migrator_for_import(config: CMLConfig) -> CMLMigrator:
+    """Setup a new CMLMigrator with the given configuration."""
+    migrator = CMLMigrator(config)
+    migrator.base_url = f"https://{migrator.config.host}:{migrator.config.port}/api/v0"
+    migrator.token = None  # Reset token
+    migrator.session = requests.Session()  # Reset session
+    migrator.output_path = Path(migrator.config.output_dir)
+    migrator.output_path.mkdir(exist_ok=True)
+    migrator.logger = migrator._setup_logging()  # Reset logger
+    return migrator
 
 
 def main():
@@ -512,11 +558,53 @@ def main():
         
         if successful == total:
             print(f"✅ All {total} labs downloaded successfully!")
-            sys.exit(0)
         else:
             print(f"⚠️  {successful}/{total} labs downloaded successfully")
+        
+
+        # Ask the user to shut down CML 2.x and start CML 2.9
+        input("Please shut down CML 2.x and start CML 2.9, then press Enter to continue...")
+
+        # Ask the user to confirm the CML 2.9 details
+        new_host = input(f"Enter CML 2.9 host (default: {config.host}): ") or config.host
+        new_port = input(f"Enter CML 2.9 port (default: {config.port}): ") or config.port
+        new_username = input(f"Enter CML 2.9 username (default: {config.username}): ") or config.username
+        new_password = input(f"Enter CML 2.9 password (default: {config.password}): ") or config.password
+        new_verify_ssl = input(f"Enter CML 2.9 verify_ssl (default: {config.verify_ssl}): ") or config.verify_ssl
+        new_timeout = input(f"Enter CML 2.9 timeout (default: {config.timeout}): ") or config.timeout
+        new_max_retries = input(f"Enter CML 2.9 max_retries (default: {config.max_retries}): ") or config.max_retries
+        new_output_dir = input(f"Enter CML 2.9 output_dir (default: {config.output_dir}): ") or config.output_dir
+        new_convergence_timeout = input(f"Enter CML 2.9 convergence_timeout (default: {config.convergence_timeout}): ") or config.convergence_timeout
+
+        # Update the migrator with the new configuration
+        config = CMLConfig(
+            host=new_host,
+            port=int(new_port),
+            username=new_username,
+            password=new_password,
+            verify_ssl=bool(new_verify_ssl),
+            timeout=int(new_timeout),
+            max_retries=int(new_max_retries),
+            output_dir=new_output_dir,
+            convergence_timeout=int(new_convergence_timeout)
+        )
+        migrator = setup_migrator_for_import(config)
+        # Authenticate with CML 2.9
+        if not migrator.authenticate():
+            print("Authentication to CML 2.9 failed")
             sys.exit(1)
-            
+        print("Authentication to CML 2.9 successful")
+        print("Starting import of labs into CML 2.9...")
+        # Run import
+        successful, total = migrator.import_all_labs()
+
+        if successful == total:
+            print(f"✅ All {total} labs imported successfully!")
+        else:
+            print(f"⚠️  {successful}/{total} labs imported successfully")
+
+        sys.exit(0 if successful == total else 1)
+
     except KeyboardInterrupt:
         print("\n🛑 Backup interrupted by user")
         sys.exit(1)

@@ -25,6 +25,10 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 import urllib3
+from dotenv import load_dotenv
+
+# Carica automaticamente il file .env
+load_dotenv()
 
 # Disable SSL warnings only if explicitly configured
 if os.getenv('DISABLE_SSL_WARNINGS', 'false').lower() == 'true':
@@ -472,7 +476,7 @@ class CMLMigrator:
 def load_config_from_env() -> CMLConfig:
     """Load configuration from environment variables."""
     return CMLConfig(
-        host=os.getenv('CML_HOST', '192.168.1.32'),
+        host=os.getenv('CML_HOST', 'localhost'),
         port=int(os.getenv('CML_PORT', '443')),
         username=os.getenv('CML_USERNAME', ''),
         password=os.getenv('CML_PASSWORD', ''),

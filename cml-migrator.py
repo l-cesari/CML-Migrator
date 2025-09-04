@@ -3,7 +3,7 @@
 Cisco Modeling Lab (CML) Migration Tool
 =====================================
 
-A secure, enterprise-grade tool for migrating CML environments from version 2.4 to 2.9.
+A secure, enterprise-grade tool for migrating CML environments from version 2.x to 2.9.
 This tool handles authentication, lab extraction, configuration backup, and preparation
 for import into the new CML environment.
 
@@ -64,7 +64,7 @@ class CMLMigrator:
     Cisco Modeling Lab Migration Tool
     
     Handles secure connection, authentication, and migration operations
-    for CML 2.4 to 2.9 upgrade scenarios.
+    for CML 2.x to 2.9 upgrade scenarios.
     """
 
     def __init__(self, config: CMLConfig):

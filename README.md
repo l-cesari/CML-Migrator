@@ -1,10 +1,10 @@
 # CML Migration Tool
 
-A Python-based automation tool for migrating Cisco Modeling Lab (CML) environments from version 2.4 to 2.9, handling lab extraction, configuration backup, and preparation for import into the new environment.
+A Python-based automation tool for migrating Cisco Modeling Lab (CML) environments from version 2.x to 2.9, handling lab extraction, configuration backup, and preparation for import into the new environment.
 
 ## Overview
 
-This tool addresses the lack of in-place upgrade options between CML 2.4 and 2.9 by providing automated lab migration capabilities. It connects to your existing CML 2.4 environment, extracts all labs with their configurations, and prepares them for import into CML 2.9.
+This tool addresses the lack of in-place upgrade options between CML 2.x and 2.9 by providing automated lab migration capabilities. It connects to your existing CML 2.x environment, extracts all labs with their configurations, and prepares them for import into CML 2.9.
 
 ## Features
 
@@ -19,7 +19,7 @@ This tool addresses the lack of in-place upgrade options between CML 2.4 and 2.9
 ## Prerequisites
 
 - Python 3.7 or higher
-- Access to CML 2.4 environment
+- Access to CML 2.x environment
 - Network connectivity to CML server
 - Sufficient disk space for lab backups
 
@@ -130,7 +130,7 @@ Labs/
 
 ## Migration Process
 
-1. **Authentication**: Secure login to CML 2.4 environment
+1. **Authentication**: Secure login to CML 2.x environment
 2. **Discovery**: Enumerate all available labs
 3. **Lab Startup**: Start labs if not already running
 4. **Convergence Wait**: Monitor network convergence
@@ -209,4 +209,4 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and updates.
 
 ---
 
-**Note**: This tool is designed for CML 2.4 to 2.9 migration. Always test in a non-production environment first and ensure you have proper backups before migration.
+**Note**: This tool is designed for CML 2.x to 2.9 migration. Always test in a non-production environment first and ensure you have proper backups before migration.

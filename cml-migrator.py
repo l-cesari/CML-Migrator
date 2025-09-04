@@ -26,6 +26,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 import urllib3
 from dotenv import load_dotenv
+import yaml
 
 # Carica automaticamente il file .env
 load_dotenv()
@@ -372,9 +373,14 @@ class CMLMigrator:
             response = self._make_request("GET", f"/labs/{lab_id}/download")
             
             # Sanitize filename
-            safe_title = "".join(c for c in title if c.isalnum() or c in (' ', '-', '_')).strip()
+            safe_title = title.replace(' ', '_')
             filename = f"{safe_title}.yaml"
             filepath = self.output_path / filename
+            
+            # Check if file exists and is the same, skip if so
+            if filepath.exists() and filepath.read_bytes() == response.content:
+                self.logger.info(f"Skipping download of lab '{title}' as it already exists with the same content")
+                return True
             
             # Write lab file
             with open(filepath, 'wb') as f:
@@ -472,31 +478,91 @@ class CMLMigrator:
             self.logger.error(f"Migration failed: {e}")
             return 0, 0
 
+
+    def import_lab(self, lab_file: Path) -> bool:
+        """
+        Import a single lab yaml file into the CML environment.
+
+        Args:
+            lab_file: Path to the lab yaml file
+
+        Returns:
+            True if import successful, False otherwise
+        """
+        try:
+            self.logger.info(f"Importing lab from file: {lab_file}")
+
+            # Read lab file content
+            with open(lab_file, 'r') as f:
+                lab_content = yaml.safe_load(f)
+
+            # Make import request
+            response = self._make_request("POST", "/import", data=lab_content)
+
+            if response.status_code >= 200 and response.status_code < 300:
+                self.logger.info(f"Lab imported successfully from {lab_file}")
+                return True
+            else:
+                self.logger.error(f"Failed to import lab from {lab_file}: {response.status_code} - {response.text}")
+                return False
+
+        except (CMLError, IOError, yaml.YAMLError) as e:
+            self.logger.error(f"Failed to import lab from {lab_file}: {e}")
+            return False
+
+
     def import_all_labs(self) -> Tuple[int, int]:
         """
         Import all lab yaml files in the Labs folder into the CML environment.
+
+        This method reads all yaml files in the Labs folder, and for each file,
+        it calls the import_lab method to import the lab into the CML environment.
 
         Returns:
             Tuple of (successful_imports, total_labs)
         """
         try:
-            labs = Path('Labs').glob('*.yaml')
-            successful = 0
-            
-            self.logger.info(f"Starting importing of {len(list(labs))} labs...")
-            
-            for i, lab_file in enumerate(labs, 1):
-                self.logger.info(f"Processing lab {i}/{len(list(labs))}")
+            # Get list of all lab yaml files in the Labs folder
+            labs = list(self.output_path.glob("*.yaml"))
 
+            if not labs:
+                self.logger.warning("No lab yaml files found in the Labs folder")
+                return 0, 0
+
+            # Initialize counter for successful imports
+            successful = 0
+
+            self.logger.info(f"Starting importing of {len(labs)} labs...")
+
+            # Iterate over all lab yaml files
+            for i, lab_file in enumerate(labs, 1):
+                self.logger.info(f"Processing lab {i}/{len(labs)}")
+
+                # Check if lab file is None
+                if lab_file is None:
+                    self.logger.error("Lab file is null")
+                    continue
+
+                # Check if lab file does not exist
+                if not lab_file.exists():
+                    self.logger.error(f"Lab file {lab_file} does not exist")
+                    continue
+
+                # Check if path is not a file
+                if not lab_file.is_file():
+                    self.logger.error(f"Path {lab_file} is not a file")
+                    continue
+
+                # Call import_lab method to import the lab
                 if self.import_lab(lab_file):
                     successful += 1
                 
                 # Small delay between labs
-                if i < len(list(labs)):
+                if i < len(labs):
                     time.sleep(2)
 
-            self.logger.info(f"Importing complete: {successful}/{len(list(labs))} labs successful")
-            return successful, len(list(labs))
+            self.logger.info(f"Importing complete: {successful}/{len(labs)} labs successful")
+            return successful, len(labs)
             
         except CMLError as e:
             self.logger.error(f"Importing failed due to a CML error: {e}")
@@ -554,12 +620,12 @@ def main():
             sys.exit(1)
         
         # Run migration
-        successful, total = migrator.backup_all_labs()
+        #successful, total = migrator.backup_all_labs()
         
-        if successful == total:
-            print(f"✅ All {total} labs downloaded successfully!")
-        else:
-            print(f"⚠️  {successful}/{total} labs downloaded successfully")
+        #if successful == total:
+        #    print(f"✅ All {total} labs downloaded successfully!")
+        #else:
+        #    print(f"⚠️  {successful}/{total} labs downloaded successfully")
         
 
         # Ask the user to shut down CML 2.x and start CML 2.9
